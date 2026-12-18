@@ -1,0 +1,76 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum DiscoveryStatus {
+  new
+  contacted
+  closed
+}
+
+model DiscoveryRequest {
+  id                 String          @id @default(uuid()) @db.Uuid
+  createdAt          DateTime        @default(now())
+  name               String
+  email              String
+  company            String
+  role               String
+  country            String
+  useCases           String[]
+  siteType           String
+  cameraRange        String
+  message            String?
+  consentGivenAt     DateTime
+  consentTextVersion String
+  ipHash             String
+  utmSource          String?
+  utmMedium          String?
+  utmCampaign        String?
+  utmTerm            String?
+  utmContent         String?
+  status             DiscoveryStatus @default(new)
+
+  @@index([createdAt])
+  @@index([status])
+}
+
+/// A registered dashboard user. The password is stored only as a salted scrypt hash.
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  name         String
+  /// Always stored lower case and trimmed.
+  email        String    @unique
+  passwordHash String
+  failedLogins Int       @default(0)
+  lockedUntil  DateTime?
+  lastLoginAt  DateTime?
+  signupIpHash String?
+  sessions     Session[]
+}
+
+/// One row per signed-in browser tab. Only the SHA-256 of the cookie token is stored, never the token itself.
+model Session {
+  id         String    @id @default(uuid()) @db.Uuid
+  tokenHash  String    @unique
+  userId     String    @db.Uuid
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+  /// Absolute end of life, whatever the activity.
+  expiresAt  DateTime
+  /// Refreshed by the tab heartbeat. A session with no heartbeat for a few minutes is dead.
+  lastSeenAt DateTime  @default(now())
+  /// Set when the tab reports it is leaving. The next page load clears it; if none comes, the session ends.
+  closingAt  DateTime?
+  ipHash     String
+  userAgent  String?
+
+  @@index([userId])
+  @@index([expiresAt])
+}
